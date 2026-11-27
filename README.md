@@ -339,6 +339,7 @@ The `@audit_tool_call` decorator emits structured JSON logs for every invocation
   "timestamp": "2026-03-06T08:00:01+00:00",
   "level": "INFO",
   "event": "tool_call_succeeded",
+  "outcome": "succeeded",
   "tool": "security_run_trivy_scan",
   "duration_ms": 1204
 }

@@ -8,79 +8,28 @@ from server.logging import get_logger
 
 logger = get_logger("mcp.aegis.audit")
 
-_SECRET_KEYS = {
-    "token",
-    "api_token",
-    "password",
-    "authorization",
-    "secret",
-    "api_key",
-}
-
-
-def _redact(value: Any) -> Any:
-    """Drop credential fields before they are written to the audit log."""
-    if isinstance(value, dict):
-        redacted: dict[Any, Any] = {}
-        for key, item in value.items():
-            if str(key).lower() in _SECRET_KEYS:
-                redacted[key] = "***"
-            else:
-                redacted[key] = _redact(item)
-        return redacted
-    if isinstance(value, list):
-        return [_redact(item) for item in value]
-    if isinstance(value, tuple):
-        return tuple(_redact(item) for item in value)
-    return value
-
-
 def audit_tool_call(tool_name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """Decorator that emits structured audit records for every tool invocation."""
+    """Log completion metadata only, never inputs, results or exception text."""
+    def record(outcome: str, started: float, error_type: str | None = None) -> None:
+        event = f"tool_call_{outcome}"
+        metadata = {"event": event, "tool": tool_name, "outcome": outcome,
+                    "duration_ms": int((perf_counter() - started) * 1000)}
+        if error_type is not None:
+            metadata["error_type"] = error_type
+        log = logger.error if error_type is not None else logger.info
+        log(event, extra={"extra_payload": metadata})
 
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         @wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             started = perf_counter()
-            logger.info(
-                "tool_call_started",
-                extra={
-                    "extra_payload": {
-                        "event": "tool_call_started",
-                        "tool": tool_name,
-                        "args": str(_redact(args)),
-                        "kwargs": _redact(kwargs),
-                    }
-                },
-            )
             try:
                 result = func(*args, **kwargs)
-                duration_ms = int((perf_counter() - started) * 1000)
-                logger.info(
-                    "tool_call_succeeded",
-                    extra={
-                        "extra_payload": {
-                            "event": "tool_call_succeeded",
-                            "tool": tool_name,
-                            "duration_ms": duration_ms,
-                        }
-                    },
-                )
-                return result
-            except Exception as exc:  # noqa: BLE001
-                duration_ms = int((perf_counter() - started) * 1000)
-                logger.error(
-                    "tool_call_failed",
-                    extra={
-                        "extra_payload": {
-                            "event": "tool_call_failed",
-                            "tool": tool_name,
-                            "duration_ms": duration_ms,
-                            "error": str(exc),
-                        }
-                    },
-                )
+            except Exception as exc:
+                record("failed", started, type(exc).__name__)
                 raise
+            record("succeeded", started)
+            return result
 
         return wrapper
 
