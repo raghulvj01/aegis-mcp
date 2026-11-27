@@ -289,5 +289,41 @@ def cloudflare_call(
     return _cloudflare_call(tool_name, arguments_json, api_token, endpoint)
 
 
+@mcp.tool()
+@audit_tool_call("security_scan_terraform_hcl")
+def security_scan_terraform_hcl(path: str, token: str = "") -> list[dict]:
+    """Check local Terraform configuration for security risks without applying it."""
+    _authorize(token, "security_scan_terraform_hcl")
+    from tools.security.terraform_hcl import scan_terraform
+    return scan_terraform(path)
+
+
+@mcp.tool()
+@audit_tool_call("aws_audit_iam_policy")
+def aws_audit_iam_policy(path: str, token: str = "") -> list[dict]:
+    """Review a local IAM policy JSON file for broad permissions."""
+    _authorize(token, "aws_audit_iam_policy")
+    from tools.aws.iam import audit_iam_policy
+    return audit_iam_policy(path)
+
+
+@mcp.tool()
+@audit_tool_call("cicd_audit_github_actions")
+def cicd_audit_github_actions(path: str, token: str = "") -> list[dict]:
+    """Review local GitHub Actions workflow YAML without running it."""
+    _authorize(token, "cicd_audit_github_actions")
+    from tools.cicd.actions import audit_actions
+    return audit_actions(path)
+
+
+@mcp.tool()
+@audit_tool_call("aws_cost_summary")
+def aws_cost_summary(start: str, end: str, token: str = "") -> dict:
+    """Read AWS Cost Explorer charges for an inclusive start and exclusive end date (YYYY-MM-DD). AWS API charges may apply."""
+    _authorize(token, "aws_cost_summary")
+    from tools.aws.cost import cost_summary
+    return cost_summary(start, end)
+
+
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")

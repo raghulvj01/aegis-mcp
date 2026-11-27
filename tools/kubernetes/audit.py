@@ -8,74 +8,54 @@ from typing import Any
 def k8s_security_audit(namespace: str = "") -> list[dict[str, Any]]:
     findings = []
 
-    cmd_base = ["kubectl", "get"]
-    if namespace:
-        ns_args = ["-n", namespace]
-    else:
-        ns_args = ["-A"]
+    ns_args = ["-n", namespace] if namespace else ["-A"]
 
-    try:
-        pods_result = subprocess.check_output(
-            cmd_base + ["pods"] + ns_args + ["-o", "json"],
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-        pods_payload = json.loads(pods_result)
-    except Exception as exc:
-        print(f"Warning: Failed to get pods: {exc}")
-        pods_payload = {"items": []}
-
-    try:
-        services_result = subprocess.check_output(
-            cmd_base + ["svc"] + ns_args + ["-o", "json"],
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-        svcs_payload = json.loads(services_result)
-    except Exception as exc:
-        print(f"Warning: Failed to get services: {exc}")
-        svcs_payload = {"items": []}
-
-    try:
-        roles_result = subprocess.check_output(
-            cmd_base + ["clusterrolebindings", "-o", "json"],
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-        crb_payload = json.loads(roles_result)
-    except Exception as exc:
-        print(f"Warning: Failed to get clusterrolebindings: {exc}")
-        crb_payload = {"items": []}
+    def collect(resource: str, scope: list[str]) -> list[dict]:
+        try:
+            raw = subprocess.check_output(
+                ["kubectl", "get", resource, *scope, "-o", "json"],
+                stderr=subprocess.PIPE, text=True, timeout=30,
+            )
+            payload = json.loads(raw)
+            items = payload.get("items") if isinstance(payload, dict) else None
+            if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+                raise ValueError("expected a Kubernetes resource list")
+            return items
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            findings.append({
+                "type": "audit_incomplete", "severity": "WARNING", "resource": resource,
+                "message": f"Unable to audit {resource}: {exc}",
+            })
+            return []
 
     # Parse pods
-    for pod in pods_payload.get("items", []):
+    for pod in collect("pods", ns_args):
         metadata = pod.get("metadata", {})
         pod_name = metadata.get("name", "unknown")
         pod_ns = metadata.get("namespace", "unknown")
         spec = pod.get("spec", {})
 
-        # Check hostNetwork
-        if spec.get("hostNetwork") is True:
-            findings.append({
-                "type": "hostNetwork",
-                "severity": "HIGH",
-                "resource": f"Pod/{pod_ns}/{pod_name}",
-                "message": "Pod is using host network."
-            })
-
-        # Check privileged containers
-        for container in spec.get("containers", []):
-            sec_ctx = container.get("securityContext", {})
-            if sec_ctx.get("privileged") is True:
+        for flag in ("hostNetwork", "hostPID", "hostIPC"):
+            if spec.get(flag) is True:
                 findings.append({
-                    "type": "privileged_container",
-                    "severity": "CRITICAL",
+                    "type": flag,
+                    "severity": "HIGH",
                     "resource": f"Pod/{pod_ns}/{pod_name}",
-                    "message": f"Container '{container.get('name')}' is running as privileged.",
+                    "message": f"Pod shares a host namespace ({flag}).",
                 })
 
+        for group in ("containers", "initContainers", "ephemeralContainers"):
+            for container in spec.get(group) or []:
+                if (container.get("securityContext") or {}).get("privileged") is True:
+                    findings.append({
+                        "type": "privileged_container",
+                        "severity": "CRITICAL",
+                        "resource": f"Pod/{pod_ns}/{pod_name}",
+                        "message": f"Container '{container.get('name')}' in {group} is privileged.",
+                    })
+
     # Parse services
-    for svc in svcs_payload.get("items", []):
+    for svc in collect("svc", ns_args):
         metadata = svc.get("metadata", {})
         svc_name = metadata.get("name", "unknown")
         svc_ns = metadata.get("namespace", "unknown")
@@ -90,7 +70,7 @@ def k8s_security_audit(namespace: str = "") -> list[dict[str, Any]]:
             })
 
     # Parse cluster role bindings
-    for crb in crb_payload.get("items", []):
+    for crb in collect("clusterrolebindings", []):
         metadata = crb.get("metadata", {})
         crb_name = metadata.get("name", "unknown")
         role_ref = crb.get("roleRef", {})

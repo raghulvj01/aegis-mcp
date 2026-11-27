@@ -19,11 +19,13 @@
   "scripts": {
     "setup:python": "node ./bin/prepare-python-env.js",
     "start": "node ./bin/aegis-mcp.js",
+    "start:local": "node ./bin/aegis-mcp.cjs",
     "pack:check": "npm pack --dry-run"
   },
   "files": [
     "audit/**/*.py",
     "bin/*.js",
+    "bin/*.cjs",
     "policies/*.yaml",
     "server/**/*.py",
     "tools/**/*.py",

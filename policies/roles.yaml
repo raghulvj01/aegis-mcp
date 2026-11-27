@@ -25,7 +25,16 @@ roles:
     - cloudflare_docs
     - cloudflare_search
     - cloudflare_execute
+    - security_scan_terraform
+    - security_scan_terraform_hcl
+    - aws_audit_iam_policy
+    - cicd_audit_github_actions
   admin:
+    - security_scan_terraform
+    - security_scan_terraform_hcl
+    - aws_audit_iam_policy
+    - cicd_audit_github_actions
+    - aws_cost_summary
     - aws_list_ec2_instances
     - k8s_list_pods
     - k8s_security_audit

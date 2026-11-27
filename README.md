@@ -357,11 +357,13 @@ The `@audit_tool_call` decorator emits structured JSON logs for every invocation
 ## 🛣️ Roadmap
 
 - [x] Jenkins CI/CD integration (list, create, trigger, inspect, delete jobs) ✅
-- [ ] Terraform security scanner
-- [ ] IAM policy risk detection
-- [ ] Kubernetes misconfiguration scanner (Basic `k8s_security_audit` implemented!)
-- [ ] GitHub Actions security audit
-- [ ] Cloud cost analysis tools
+- `security_scan_terraform` retains its original rules and severity filter. Use `security_scan_terraform_hcl` for parsed literal S3 ACL and IPv4/IPv6 ingress checks with source lines.
+- `aws_audit_iam_policy` reviews a local policy JSON file for broad grants, not effective permissions.
+- `k8s_security_audit_tool` checks host namespaces and privileged regular, init and ephemeral containers; `audit_incomplete` flags missing collection data.
+- `cicd_audit_github_actions` checks a local workflow for broad permissions, privileged triggers and unpinned remote actions.
+- `aws_cost_summary` queries AWS Cost Explorer for monthly unblended charges, using inclusive start and exclusive end dates. Requires `ce:GetCostAndUsage`; charges may apply.
+
+For local-only stdio using the checkout's `.venv`, install `requirements.txt` into that environment and run `npm --silent --prefix "C:\Users\Raghul M\Documents\aegis-mcp" run start:local`. This needs no npm install, publishing, or HTTP listener. The existing `npm start` and packaged launcher remain unchanged.
 
 ---
 

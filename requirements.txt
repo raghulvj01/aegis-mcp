@@ -6,3 +6,4 @@ uvicorn>=0.30.0
 pyyaml>=6.0.1
 semgrep>=1.60.0
 python-jenkins>=1.8.0
+python-hcl2>=7.3,<8

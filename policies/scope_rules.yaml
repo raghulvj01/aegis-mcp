@@ -18,7 +18,13 @@ scopes:
     - cloudflare_search
     - cloudflare_execute
     - cloudflare_call
+  aegis.billing:
+    - aws_cost_summary
   aegis.security:
+    - security_scan_terraform
+    - security_scan_terraform_hcl
+    - aws_audit_iam_policy
+    - cicd_audit_github_actions
     - security_run_trivy_scan
     - security_scan_secrets
     - security_check_dependencies
