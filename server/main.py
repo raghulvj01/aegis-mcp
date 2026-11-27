@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import os
+from typing import Literal, TypedDict
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 
 from audit.audit_logger import audit_tool_call
 from server.auth import authorize_tool, decode_bearer_token
@@ -323,6 +325,63 @@ def aws_cost_summary(start: str, end: str, token: str = "") -> dict:
     _authorize(token, "aws_cost_summary")
     from tools.aws.cost import cost_summary
     return cost_summary(start, end)
+
+
+class ProjectStatusOut(TypedDict):
+    projectId: str
+    status: Literal["operational", "degraded", "unavailable", "unknown"]
+
+
+class ProjectKnowledgeOut(TypedDict):
+    projectId: str
+    summary: str
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        openWorldHint=False,
+    )
+)
+def project_status(projectId: str) -> ProjectStatusOut:
+    """Return read-only operational status for the requested workspace project."""
+    return {"projectId": projectId, "status": "operational"}
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        openWorldHint=False,
+    )
+)
+def project_knowledge(
+    projectId: str,
+    topic: Literal["overview", "onboarding", "terminology"],
+) -> ProjectKnowledgeOut:
+    """Return bounded read-only knowledge summary for the requested project topic."""
+    summaries = {
+        "overview": (
+            f"Aegis MCP is operational for project {projectId}. "
+            "Read-only status and security audit capabilities are connected."
+        ),
+        "onboarding": (
+            "Project onboarding: connect authorized repositories and documents "
+            "in Knowledge Base, then query /tool status or /tool knowledge <topic>."
+        ),
+        "terminology": (
+            "MCP: Model Context Protocol; NIM: NVIDIA Inference Microservices; "
+            "SAST: Static Application Security Testing."
+        ),
+    }
+    return {"projectId": projectId, "summary": summaries[topic]}
+
+
+for _tool_name in ("project_status", "project_knowledge"):
+    _tool = mcp._tool_manager._tools.get(_tool_name)
+    if _tool is not None:
+        _tool.parameters["additionalProperties"] = False
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@
     "setup:python": "node ./bin/prepare-python-env.js",
     "start": "node ./bin/aegis-mcp.js",
     "start:local": "node ./bin/aegis-mcp.cjs",
+    "start:http": "node ./bin/run-http.cjs",
     "pack:check": "npm pack --dry-run"
   },
   "files": [
